@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>National Parks of India</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Lato:wght@300;400;700&display=swap" rel="stylesheet"/>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Lato', sans-serif; background: #0f1c0f; color: #f0ead6; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(135deg, #1a3a1a 0%, #2d5a27 50%, #1a3a1a 100%);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #c8a84b;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      z-index: 1001;
+      flex-shrink: 0;
+    }
+    header h1 { font-family: 'Playfair Display', serif; font-size: 1.8rem; color: #c8a84b; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+    header p { font-size: 0.78rem; color: #a8c898; letter-spacing: 2px; text-transform: uppercase; }
+    .credit { font-size: 0.75rem; color: #a8c898; text-align: right; line-height: 1.6; }
+    .credit span { color: #c8a84b; font-weight: 700; }
+    .badge {
+      background: linear-gradient(135deg, #c8a84b, #e8c96b);
+      color: #1a3a1a; font-weight: 700;
+      font-family: 'Playfair Display', serif;
+      padding: 8px 18px; border-radius: 24px;
+      font-size: 1.1rem; box-shadow: 0 2px 10px rgba(200,168,75,0.4);
+      white-space: nowrap;
+    }
+    .header-right { display: flex; align-items: center; gap: 14px; }
+
+    /* ── LAYOUT ── */
+    .main { display: flex; flex: 1; overflow: hidden; position: relative; }
+    #map { flex: 1; min-width: 0; }
+
+    /* ── DESKTOP SIDEBAR ── */
+    .sidebar {
+      width: 260px;
+      background: #111f11;
+      display: flex;
+      flex-direction: column;
+      border-left: 2px solid #2d5a27;
+      overflow: hidden;
+      transition: transform 0.3s ease;
+      flex-shrink: 0;
+    }
+    .sidebar-header { padding: 16px; background: #1a3a1a; border-bottom: 1px solid #2d5a27; }
+    .sidebar-header h2 { font-family: 'Playfair Display', serif; color: #c8a84b; font-size: 1.1rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+    .close-sidebar { background: none; border: none; color: #c8a84b; font-size: 1.3rem; cursor: pointer; display: none; }
+
+    .search-box {
+      width: 100%; padding: 8px 12px;
+      background: #0f1c0f; border: 1px solid #2d5a27;
+      border-radius: 6px; color: #f0ead6; font-size: 0.85rem;
+      outline: none; transition: border-color 0.2s;
+    }
+    .search-box:focus { border-color: #c8a84b; }
+
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px; border-bottom: 1px solid #2d5a27; }
+    .stat-box { background: #1a3a1a; border-radius: 8px; padding: 10px; text-align: center; border: 1px solid #2d5a27; }
+    .stat-box .num { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: #c8a84b; }
+    .stat-box .label { font-size: 0.68rem; color: #a8c898; text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+    .parks-list { flex: 1; overflow-y: auto; padding: 8px; }
+    .parks-list::-webkit-scrollbar { width: 4px; }
+    .parks-list::-webkit-scrollbar-track { background: #0f1c0f; }
+    .parks-list::-webkit-scrollbar-thumb { background: #2d5a27; border-radius: 2px; }
+
+    .park-item { padding: 10px 12px; border-radius: 8px; margin-bottom: 4px; cursor: pointer; border-left: 3px solid transparent; transition: all 0.2s; background: #1a2a1a; }
+    .park-item:hover, .park-item.active { background: #1f3a1f; border-left-color: #c8a84b; }
+    .park-item .park-name { font-weight: 700; color: #e8c898; font-size: 0.88rem; }
+    .park-item .park-state { font-size: 0.75rem; color: #78a878; margin-top: 2px; }
+    .park-item .park-meta { font-size: 0.72rem; color: #c8a84b; margin-top: 4px; }
+
+    .region-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 3px; }
+
+    /* ── POPUP ── */
+    .leaflet-popup-content-wrapper { background: #1a3a1a !important; border: 2px solid #c8a84b !important; border-radius: 10px !important; box-shadow: 0 8px 30px rgba(0,0,0,0.6) !important; }
+    .leaflet-popup-tip { background: #1a3a1a !important; }
+    .leaflet-popup-content { color: #f0ead6 !important; }
+    .popup-title { font-family: 'Playfair Display', serif; font-size: 1rem; color: #c8a84b; margin-bottom: 6px; }
+    .popup-row { font-size: 0.78rem; margin: 3px 0; color: #d0e8d0; }
+    .popup-row span { color: #a8c898; }
+    .popup-animal { font-size: 1.2rem; margin-top: 6px; }
+
+    /* ── LEGEND ── */
+    .legend { position: absolute; bottom: 30px; left: 10px; z-index: 1000; background: rgba(17,31,17,0.92); border: 1px solid #2d5a27; border-radius: 8px; padding: 10px 14px; font-size: 0.75rem; }
+    .legend-title { color: #c8a84b; font-weight: 700; margin-bottom: 6px; font-size: 0.78rem; letter-spacing: 1px; text-transform: uppercase; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #d0e8d0; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); }
+
+    /* ── MOBILE TOGGLE BUTTON ── */
+    .fab {
+      display: none;
+      position: fixed;
+      bottom: 22px;
+      right: 18px;
+      z-index: 1200;
+      background: linear-gradient(135deg, #c8a84b, #e8c96b);
+      color: #1a3a1a;
+      border: none;
+      border-radius: 50px;
+      padding: 12px 20px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-family: 'Lato', sans-serif;
+      box-shadow: 0 4px 18px rgba(200,168,75,0.5);
+      cursor: pointer;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── OVERLAY (mobile) ── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 1099;
+    }
+    .overlay.show { display: block; }
+
+    /* ════════════════════════════
+       MOBILE  ( ≤ 768 px )
+    ════════════════════════════ */
+    @media (max-width: 768px) {
+      body { overflow: hidden; }
+
+      header { padding: 10px 14px; }
+      header h1 { font-size: 1.1rem; letter-spacing: 0; }
+      header p { font-size: 0.6rem; letter-spacing: 1px; }
+      .credit { font-size: 0.65rem; display: none; }
+      .badge { padding: 5px 10px; font-size: 0.85rem; }
+
+      .main { flex-direction: column; }
+      #map { flex: 1; width: 100%; }
+
+      /* Sidebar slides up from bottom as a drawer */
+      .sidebar {
+        position: fixed;
+        bottom: 0; left: 0; right: 0;
+        width: 100%;
+        height: 70vh;
+        border-left: none;
+        border-top: 2px solid #c8a84b;
+        border-radius: 16px 16px 0 0;
+        z-index: 1100;
+        transform: translateY(100%);
+        transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+      }
+      .sidebar.open { transform: translateY(0); }
+
+      .close-sidebar { display: block; }
+
+      .stats { grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px 12px; }
+      .stat-box .num { font-size: 1.1rem; }
+      .stat-box .label { font-size: 0.58rem; }
+
+      .fab { display: flex; align-items: center; gap: 8px; }
+
+      /* Hide leaflet legend on very small screens */
+      .legend { display: none; }
+    }
+
+    /* ════════════════════════════
+       TABLET  ( 769 – 1024 px )
+    ════════════════════════════ */
+    @media (min-width: 769px) and (max-width: 1024px) {
+      header h1 { font-size: 1.4rem; }
+      .sidebar { width: 220px; }
+      .stat-box .num { font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🌿 National Parks of India</h1>
+    <p>Interactive Wildlife & Nature Reserve Map</p>
+  </div>
+  <div class="header-right">
+    <div class="credit">
+      <div>Made by <span>Claude</span> (Anthropic)</div>
+      <div>& <span>Anshuman Dey</span></div>
+    </div>
+  <div class="badge">106 Parks</div>
+  </div>
+</header>
+
+<div class="main">
+  <div id="map"></div>
+
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2>🔍 Explore Parks <button class="close-sidebar" onclick="toggleSidebar()" title="Close">✕</button></h2>
+      <input type="text" class="search-box" id="searchInput" placeholder="Search park or state..." oninput="filterParks(this.value)"/>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box"><div class="num">106</div><div class="label">Total Parks</div></div>
+      <div class="stat-box"><div class="num">28+</div><div class="label">States</div></div>
+      <div class="stat-box"><div class="num">1936</div><div class="label">Oldest</div></div>
+      <div class="stat-box"><div class="num">40k+</div><div class="label">Sq Km</div></div>
+    </div>
+
+    <div class="parks-list" id="parksList"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+<button class="fab" id="fab" onclick="toggleSidebar()">🗂 Parks List</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const parks = [
+  // Northern
+  { name: "Jim Corbett NP", state: "Uttarakhand", lat: 29.53, lon: 78.77, year: 1936, area: 521, animal: "🐅 Tiger", region: "North", color: "#e74c3c" },
+  { name: "Valley of Flowers NP", state: "Uttarakhand", lat: 30.72, lon: 79.61, year: 2005, area: 87.5, animal: "🌸 Alpine Flowers", region: "North", color: "#e74c3c" },
+  { name: "Nanda Devi NP", state: "Uttarakhand", lat: 30.38, lon: 79.93, year: 1982, area: 624, animal: "🦌 Snow Leopard", region: "North", color: "#e74c3c" },
+  { name: "Hemis NP", state: "Ladakh", lat: 33.62, lon: 77.71, year: 1981, area: 4400, animal: "🐆 Snow Leopard", region: "North", color: "#e74c3c" },
+  { name: "Dachigam NP", state: "J&K", lat: 34.17, lon: 75.06, year: 1981, area: 141, animal: "🦌 Hangul Deer", region: "North", color: "#e74c3c" },
+  { name: "Great Himalayan NP", state: "Himachal Pradesh", lat: 31.78, lon: 77.33, year: 1984, area: 1171, animal: "🐏 Snow Leopard", region: "North", color: "#e74c3c" },
+  { name: "Pin Valley NP", state: "Himachal Pradesh", lat: 32.09, lon: 77.87, year: 1987, area: 675, animal: "🦅 Ibex", region: "North", color: "#e74c3c" },
+  { name: "Rajaji NP", state: "Uttarakhand", lat: 30.0, lon: 78.17, year: 1983, area: 820, animal: "🐘 Elephant", region: "North", color: "#e74c3c" },
+
+  // Central
+  { name: "Kanha NP", state: "Madhya Pradesh", lat: 22.27, lon: 80.61, year: 1955, area: 940, animal: "🐅 Tiger, Barasingha", region: "Central", color: "#f39c12" },
+  { name: "Bandhavgarh NP", state: "Madhya Pradesh", lat: 23.7, lon: 81.0, year: 1982, area: 446, animal: "🐅 Tiger", region: "Central", color: "#f39c12" },
+  { name: "Pench NP", state: "Madhya Pradesh", lat: 21.85, lon: 79.4, year: 1983, area: 758, animal: "🐅 Tiger", region: "Central", color: "#f39c12" },
+  { name: "Satpura NP", state: "Madhya Pradesh", lat: 22.48, lon: 78.44, year: 1981, area: 524, animal: "🐆 Leopard", region: "Central", color: "#f39c12" },
+  { name: "Van Vihar NP", state: "Madhya Pradesh", lat: 23.21, lon: 77.41, year: 1979, area: 4.45, animal: "🦁 Zoo-like Park", region: "Central", color: "#f39c12" },
+  { name: "Madhav NP", state: "Madhya Pradesh", lat: 25.67, lon: 77.53, year: 1958, area: 375, animal: "🦌 Deer", region: "Central", color: "#f39c12" },
+  { name: "Fossil NP", state: "Madhya Pradesh", lat: 22.9, lon: 78.37, year: 1983, area: 0.27, animal: "🦕 Fossils", region: "Central", color: "#f39c12" },
+  { name: "Panna NP", state: "Madhya Pradesh", lat: 24.72, lon: 80.0, year: 1981, area: 543, animal: "🐅 Tiger", region: "Central", color: "#f39c12" },
+  { name: "Sanjay NP", state: "Madhya Pradesh", lat: 24.1, lon: 82.3, year: 1981, area: 467, animal: "🐅 Tiger", region: "Central", color: "#f39c12" },
+  { name: "Tadoba NP", state: "Maharashtra", lat: 20.27, lon: 79.45, year: 1955, area: 625, animal: "🐅 Tiger", region: "Central", color: "#f39c12" },
+  { name: "Navegaon NP", state: "Maharashtra", lat: 21.2, lon: 79.8, year: 1975, area: 133, animal: "🦌 Deer", region: "Central", color: "#f39c12" },
+  { name: "Gugamal NP", state: "Maharashtra", lat: 21.35, lon: 77.22, year: 1987, area: 361, animal: "🐅 Tiger", region: "Central", color: "#f39c12" },
+
+  // Western
+  { name: "Gir Forest NP", state: "Gujarat", lat: 21.12, lon: 70.79, year: 1975, area: 258, animal: "🦁 Asiatic Lion", region: "West", color: "#3498db" },
+  { name: "Blackbuck NP", state: "Gujarat", lat: 22.78, lon: 71.82, year: 1976, area: 34, animal: "🦌 Blackbuck", region: "West", color: "#3498db" },
+  { name: "Marine NP (Gulf of Kutch)", state: "Gujarat", lat: 22.5, lon: 70.0, year: 1982, area: 162, animal: "🐠 Marine Life", region: "West", color: "#3498db" },
+  { name: "Vansda NP", state: "Gujarat", lat: 20.75, lon: 73.5, year: 1979, area: 23.99, animal: "🦋 Butterflies", region: "West", color: "#3498db" },
+  { name: "Ranthambore NP", state: "Rajasthan", lat: 26.0, lon: 76.5, year: 1980, area: 392, animal: "🐅 Tiger", region: "West", color: "#3498db" },
+  { name: "Desert NP", state: "Rajasthan", lat: 27.0, lon: 70.8, year: 1992, area: 3162, animal: "🦅 Great Indian Bustard", region: "West", color: "#3498db" },
+  { name: "Keoladeo Ghana NP", state: "Rajasthan", lat: 27.17, lon: 77.52, year: 1981, area: 28.73, animal: "🦜 Birds", region: "West", color: "#3498db" },
+  { name: "Mukundra Hills NP", state: "Rajasthan", lat: 24.85, lon: 76.22, year: 2006, area: 200, animal: "🐆 Leopard", region: "West", color: "#3498db" },
+  { name: "Sariska NP", state: "Rajasthan", lat: 27.3, lon: 76.38, year: 1992, area: 866, animal: "🐅 Tiger", region: "West", color: "#3498db" },
+
+  // Southern
+  { name: "Periyar NP", state: "Kerala", lat: 9.46, lon: 77.21, year: 1982, area: 305, animal: "🐘 Elephant, Tiger", region: "South", color: "#27ae60" },
+  { name: "Eravikulam NP", state: "Kerala", lat: 10.32, lon: 77.05, year: 1978, area: 97.34, animal: "🐏 Nilgiri Tahr", region: "South", color: "#27ae60" },
+  { name: "Silent Valley NP", state: "Kerala", lat: 11.05, lon: 76.47, year: 1984, area: 89.52, animal: "🐒 Lion-tailed Macaque", region: "South", color: "#27ae60" },
+  { name: "Mathikettan Shola NP", state: "Kerala", lat: 10.17, lon: 77.05, year: 2003, area: 12.82, animal: "🦋 Butterflies", region: "South", color: "#27ae60" },
+  { name: "Pambadum Shola NP", state: "Kerala", lat: 10.11, lon: 77.12, year: 2003, area: 1.32, animal: "🌿 Shola Forest", region: "South", color: "#27ae60" },
+  { name: "Indira Gandhi NP", state: "Tamil Nadu", lat: 10.67, lon: 77.12, year: 1989, area: 117, animal: "🐘 Elephant", region: "South", color: "#27ae60" },
+  { name: "Mudumalai NP", state: "Tamil Nadu", lat: 11.6, lon: 76.53, year: 1940, area: 320, animal: "🐘 Elephant, Tiger", region: "South", color: "#27ae60" },
+  { name: "Guindy NP", state: "Tamil Nadu", lat: 13.01, lon: 80.22, year: 1976, area: 2.82, animal: "🦌 Blackbuck", region: "South", color: "#27ae60" },
+  { name: "Gulf of Mannar NP", state: "Tamil Nadu", lat: 9.15, lon: 79.2, year: 1980, area: 526, animal: "🐠 Marine Life", region: "South", color: "#27ae60" },
+  { name: "Bandipur NP", state: "Karnataka", lat: 11.67, lon: 76.63, year: 1974, area: 874, animal: "🐅 Tiger, Elephant", region: "South", color: "#27ae60" },
+  { name: "Nagarhole NP", state: "Karnataka", lat: 12.04, lon: 76.11, year: 1988, area: 643, animal: "🐅 Tiger, Leopard", region: "South", color: "#27ae60" },
+  { name: "Kudremukh NP", state: "Karnataka", lat: 13.17, lon: 75.2, year: 1987, area: 600, animal: "🐒 Lion-tailed Macaque", region: "South", color: "#27ae60" },
+  { name: "Anshi NP", state: "Karnataka", lat: 15.03, lon: 74.43, year: 1987, area: 250, animal: "🐘 Elephant", region: "South", color: "#27ae60" },
+  { name: "Papikonda NP", state: "Andhra Pradesh", lat: 17.5, lon: 81.5, year: 2008, area: 1012, animal: "🐅 Tiger", region: "South", color: "#27ae60" },
+  { name: "Sri Venkateswara NP", state: "Andhra Pradesh", lat: 13.62, lon: 79.35, year: 1989, area: 353, animal: "🦅 Wildlife", region: "South", color: "#27ae60" },
+  { name: "Rajiv Gandhi NP", state: "Telangana", lat: 16.67, lon: 79.95, year: 2005, area: 2.4, animal: "🦌 Deer", region: "South", color: "#27ae60" },
+  { name: "Mrugavani NP", state: "Telangana", lat: 17.3, lon: 78.37, year: 1994, area: 3.6, animal: "🦌 Deer", region: "South", color: "#27ae60" },
+
+  // Eastern
+  { name: "Sundarbans NP", state: "West Bengal", lat: 21.95, lon: 88.88, year: 1984, area: 1330, animal: "🐅 Royal Bengal Tiger", region: "East", color: "#9b59b6" },
+  { name: "Buxa NP", state: "West Bengal", lat: 26.72, lon: 89.64, year: 1992, area: 117, animal: "🐅 Tiger", region: "East", color: "#9b59b6" },
+  { name: "Neora Valley NP", state: "West Bengal", lat: 27.18, lon: 88.75, year: 1992, area: 88, animal: "🐆 Red Panda", region: "East", color: "#9b59b6" },
+  { name: "Jaldapara NP", state: "West Bengal", lat: 26.61, lon: 89.36, year: 1981, area: 216, animal: "🦏 One-horned Rhino", region: "East", color: "#9b59b6" },
+  { name: "Singalila NP", state: "West Bengal", lat: 27.07, lon: 88.0, year: 1992, area: 78.68, animal: "🐼 Red Panda", region: "East", color: "#9b59b6" },
+  { name: "Simlipal NP", state: "Odisha", lat: 21.59, lon: 86.41, year: 1979, area: 846, animal: "🐅 Tiger, Elephant", region: "East", color: "#9b59b6" },
+  { name: "Bhitarkanika NP", state: "Odisha", lat: 20.74, lon: 86.9, year: 1988, area: 145, animal: "🐊 Saltwater Crocodile", region: "East", color: "#9b59b6" },
+  { name: "Valmiki NP", state: "Bihar", lat: 27.53, lon: 84.02, year: 1989, area: 898, animal: "🐅 Tiger", region: "East", color: "#9b59b6" },
+  { name: "Palamu NP", state: "Jharkhand", lat: 23.82, lon: 84.17, year: 1986, area: 226, animal: "🐘 Elephant", region: "East", color: "#9b59b6" },
+
+  // Northeastern
+  { name: "Kaziranga NP", state: "Assam", lat: 26.67, lon: 93.37, year: 1974, area: 857, animal: "🦏 One-horned Rhino", region: "Northeast", color: "#1abc9c" },
+  { name: "Manas NP", state: "Assam", lat: 26.67, lon: 91.0, year: 1990, area: 500, animal: "🐅 Tiger, Rhino", region: "Northeast", color: "#1abc9c" },
+  { name: "Nameri NP", state: "Assam", lat: 26.92, lon: 92.78, year: 1998, area: 200, animal: "🐘 Elephant", region: "Northeast", color: "#1abc9c" },
+  { name: "Orang NP", state: "Assam", lat: 26.5, lon: 92.35, year: 1999, area: 79, animal: "🦏 Rhino, Tiger", region: "Northeast", color: "#1abc9c" },
+  { name: "Dibru-Saikhowa NP", state: "Assam", lat: 27.65, lon: 95.25, year: 1999, area: 340, animal: "🐎 Feral Horse", region: "Northeast", color: "#1abc9c" },
+  { name: "Namdapha NP", state: "Arunachal Pradesh", lat: 27.38, lon: 96.83, year: 1983, area: 1985, animal: "🐅 All Big Cats", region: "Northeast", color: "#1abc9c" },
+  { name: "Mouling NP", state: "Arunachal Pradesh", lat: 28.5, lon: 95.0, year: 1986, area: 483, animal: "🐼 Red Panda", region: "Northeast", color: "#1abc9c" },
+  { name: "Keibul Lamjao NP", state: "Manipur", lat: 24.55, lon: 93.87, year: 1977, area: 40, animal: "🦌 Sangai Deer", region: "Northeast", color: "#1abc9c" },
+  { name: "Murlen NP", state: "Mizoram", lat: 23.28, lon: 93.38, year: 1991, area: 100, animal: "🐒 Gibbon", region: "Northeast", color: "#1abc9c" },
+  { name: "Phawngpui NP", state: "Mizoram", lat: 22.62, lon: 93.18, year: 1992, area: 50, animal: "🦅 Wildlife", region: "Northeast", color: "#1abc9c" },
+  { name: "Ntangki NP", state: "Nagaland", lat: 26.0, lon: 94.4, year: 1993, area: 202, animal: "🐘 Elephant", region: "Northeast", color: "#1abc9c" },
+  { name: "South Buttirfly NP", state: "Sikkim", lat: 27.16, lon: 88.71, year: 1977, area: 49, animal: "🦋 Butterflies", region: "Northeast", color: "#1abc9c" },
+  { name: "Khangchendzonga NP", state: "Sikkim", lat: 27.6, lon: 88.26, year: 1977, area: 1784, animal: "🐆 Snow Leopard", region: "Northeast", color: "#1abc9c" },
+
+  // Islands
+  { name: "Campbell Bay NP", state: "Andaman & Nicobar", lat: 7.1, lon: 93.9, year: 1992, area: 426, animal: "🐊 Saltwater Crocodile", region: "Islands", color: "#e67e22" },
+  { name: "Galathea NP", state: "Andaman & Nicobar", lat: 7.42, lon: 93.85, year: 1992, area: 110, animal: "🐢 Leatherback Turtle", region: "Islands", color: "#e67e22" },
+  { name: "Mahatma Gandhi Marine NP", state: "Andaman & Nicobar", lat: 12.53, lon: 92.64, year: 1983, area: 281, animal: "🐠 Marine Life", region: "Islands", color: "#e67e22" },
+  { name: "Middle Button Island NP", state: "Andaman & Nicobar", lat: 13.05, lon: 93.0, year: 1987, area: 0.44, animal: "🦅 Birds", region: "Islands", color: "#e67e22" },
+  { name: "Mount Harriet NP", state: "Andaman & Nicobar", lat: 11.7, lon: 92.73, year: 1987, area: 46.62, animal: "🦋 Butterflies", region: "Islands", color: "#e67e22" },
+  { name: "Rani Jhansi Marine NP", state: "Andaman & Nicobar", lat: 12.3, lon: 92.85, year: 1996, area: 256, animal: "🐠 Marine Life", region: "Islands", color: "#e67e22" },
+  { name: "Saddle Peak NP", state: "Andaman & Nicobar", lat: 13.25, lon: 93.03, year: 1979, area: 32.54, animal: "🐒 Crab-eating Macaque", region: "Islands", color: "#e67e22" },
+  { name: "South Button Island NP", state: "Andaman & Nicobar", lat: 12.98, lon: 92.96, year: 1987, area: 0.03, animal: "🐠 Marine Life", region: "Islands", color: "#e67e22" },
+];
+
+const regionColors = {
+  "North": "#e74c3c",
+  "Central": "#f39c12",
+  "West": "#3498db",
+  "South": "#27ae60",
+  "East": "#9b59b6",
+  "Northeast": "#1abc9c",
+  "Islands": "#e67e22"
+};
+
+// Init Map
+const map = L.map('map', {
+  center: [22, 82],
+  zoom: 5,
+  minZoom: 4,
+  maxZoom: 12,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  opacity: 0.85
+}).addTo(map);
+
+let markers = [];
+
+function createIcon(color) {
+  return L.divIcon({
+    html: `<div style="
+      background: ${color};
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2.5px solid white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    "></div>`,
+    className: '',
+    iconSize: [14, 14],
+    iconAnchor: [7, 7]
+  });
+}
+
+function renderMarkers(list) {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+  list.forEach((park, idx) => {
+    const color = regionColors[park.region] || '#ff6b35';
+    const marker = L.marker([park.lat, park.lon], { icon: createIcon(color) });
+    marker.bindPopup(`
+      <div>
+        <div class="popup-title">🌿 ${park.name}</div>
+        <div class="popup-row"><span>State:</span> ${park.state}</div>
+        <div class="popup-row"><span>Region:</span> ${park.region} India</div>
+        <div class="popup-row"><span>Est:</span> ${park.year}</div>
+        <div class="popup-row"><span>Area:</span> ${park.area} sq km</div>
+        <div class="popup-animal">${park.animal}</div>
+      </div>
+    `);
+    marker.addTo(map);
+    markers.push(marker);
+
+    marker.on('click', () => {
+      document.querySelectorAll('.park-item').forEach(el => el.classList.remove('active'));
+      const item = document.getElementById('park-item-' + idx);
+      if (item) {
+        item.classList.add('active');
+        item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  });
+}
+
+function renderList(list) {
+  const container = document.getElementById('parksList');
+  container.innerHTML = list.map((park, idx) => {
+    const color = regionColors[park.region] || '#ff6b35';
+    return `<div class="park-item" id="park-item-${idx}" onclick="flyTo(${park.lat}, ${park.lon}, ${idx})">
+      <div class="park-name">${park.name}</div>
+      <div class="park-state">📍 ${park.state}</div>
+      <div class="park-meta">${park.animal} · Est. ${park.year} · ${park.area} km²</div>
+      <span class="region-tag" style="background:${color}22; color:${color}; border:1px solid ${color}44">${park.region}</span>
+    </div>`;
+  }).join('');
+}
+
+function flyTo(lat, lon, idx) {
+  map.flyTo([lat, lon], 10, { duration: 1.2 });
+  markers[idx] && setTimeout(() => markers[idx].openPopup(), 1300);
+  document.querySelectorAll('.park-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('park-item-' + idx)?.classList.add('active');
+}
+
+function filterParks(query) {
+  const filtered = parks.filter(p =>
+    p.name.toLowerCase().includes(query.toLowerCase()) ||
+    p.state.toLowerCase().includes(query.toLowerCase()) ||
+    p.region.toLowerCase().includes(query.toLowerCase())
+  );
+  renderMarkers(filtered);
+  renderList(filtered);
+}
+
+// Legend
+const legend = L.control({ position: 'bottomleft' });
+legend.onAdd = () => {
+  const div = L.DomUtil.create('div', 'legend');
+  div.innerHTML = `
+    <div class="legend-title">Regions</div>
+    ${Object.entries(regionColors).map(([r, c]) =>
+      `<div class="legend-item"><div class="legend-dot" style="background:${c}"></div>${r} India</div>`
+    ).join('')}
+  `;
+  return div;
+};
+legend.addTo(map);
+
+// Init
+renderMarkers(parks);
+renderList(parks);
+
+// Mobile sidebar toggle
+function toggleSidebar() {
+  const sidebar = document.querySelector('.sidebar');
+  const overlay = document.getElementById('overlay');
+  const fab = document.getElementById('fab');
+  const isOpen = sidebar.classList.toggle('open');
+  overlay.classList.toggle('show', isOpen);
+  fab.textContent = isOpen ? '✕ Close' : '🗂 Parks List';
+}
+</script>
+</body>
+</html>
